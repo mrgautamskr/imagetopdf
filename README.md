@@ -1,17 +1,18 @@
-# ImageToPDF 🖨️
+# DocPress Studio
 
-A private, client-side print studio. Convert unlimited images (JPG, PNG, WEBP, GIF, BMP, AVIF, SVG) into one single PDF — nothing ever leaves your browser.
+Five private, in-browser document tools built with React + Vite.
+No server, no uploads — every conversion runs on your own machine and downloads straight back to you.
 
-## Features
-- Drag & drop / browse / paste (Ctrl+V) upload — unlimited files
-- Drag to reorder pages, rotate, rename, bulk select & remove (with undo)
-- Live paper preview: page size, orientation, margins, fit/fill, quality, resolution, background, grayscale, page numbers
-- Progress bar with cancel, instant download, works fully offline after load
+| Tool | Route | What it does | Engine |
+| --- | --- | --- | --- |
+| Image → PDF | `#/image-to-pdf` | Unlimited JPG / PNG / WEBP / GIF / BMP / AVIF / SVG into one PDF. Drag-reorder, rotate, bulk select, page sizes, margins, live paper preview. | jsPDF |
+| Merge PDF | `#/merge-pdf` | Combine PDFs in any order with per-file page ranges (`1-3,5`) and optional page numbers. | pdf-lib |
+| PDF → Images | `#/pdf-to-images` | Render pages to PNG / JPEG at web, sharp or print resolution. Single downloads or one ZIP. | pdf.js + JSZip |
+| PDF → PPTX | `#/pdf-to-pptx` | Each PDF page becomes a full-slide image in a real `.pptx` deck (match page shape or 16:9). | pdf.js + PptxGenJS |
+| PPTX → PDF | `#/pptx-to-pdf` | Slides rebuilt from the OpenXML package — text, pictures, shapes, tables and backgrounds. | JSZip + jsPDF |
 
-## Tech Stack
-React 18 · Vite 5 · jsPDF · Web Audio API
+## Quick start
 
-## Run Locally
 ```bash
 npm install
-npm run dev
+npm run dev        # http://localhost:5173

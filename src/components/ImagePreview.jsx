@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { formatBytes } from '../utils/pdfGenerator';
 
-/* ---------- tiny icon set ---------- */
 const Ic = ({ children, size = 15 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     {children}
@@ -73,9 +72,7 @@ export default function ImagePreview({
   const visibleIds = visible.map((im) => im.id);
   const allSelected = visible.length > 0 && visibleIds.every((id) => selected.has(id));
   const someSelected = visibleIds.some((id) => selected.has(id));
-  if (selectAllRef.current) {
-    selectAllRef.current.indeterminate = someSelected && !allSelected;
-  }
+  if (selectAllRef.current) selectAllRef.current.indeterminate = someSelected && !allSelected;
 
   const sizePct = ((thumbSize - 140) / (240 - 140)) * 100;
 
@@ -83,13 +80,10 @@ export default function ImagePreview({
     <div className="tray" id="tray">
       <div className="tray-head">
         <input
-          ref={selectAllRef}
-          type="checkbox"
-          className="cbx"
+          ref={selectAllRef} type="checkbox" className="cbx"
           checked={allSelected}
           onChange={() => onSelectAll(visibleIds, allSelected)}
-          aria-label="Select all shown pages"
-          title="Select all shown pages"
+          aria-label="Select all shown pages" title="Select all shown pages"
         />
         <div className="tray-title">
           PAGE TRAY
@@ -101,13 +95,7 @@ export default function ImagePreview({
           {images.length >= 8 && (
             <div className="filter-box">
               <span className="filter-ic"><SearchIcon size={13} /></span>
-              <input
-                className="tinput"
-                placeholder="Find page…"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                aria-label="Filter pages by name"
-              />
+              <input className="tinput" placeholder="Find page…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Filter pages by name" />
             </div>
           )}
           <select className="select sort-select" value={sort} onChange={(e) => onSort(e.target.value)} aria-label="Sort pages">
@@ -121,17 +109,14 @@ export default function ImagePreview({
           <div className="size-ctl" title="Thumbnail size">
             <GridIcon size={11} />
             <input
-              type="range" min="140" max="240" step="10"
-              value={thumbSize}
+              type="range" min="140" max="240" step="10" value={thumbSize}
               style={{ '--fill': `${sizePct}%` }}
               onChange={(e) => onThumbSize(Number(e.target.value))}
               aria-label="Thumbnail size"
             />
             <GridIcon size={16} />
           </div>
-          <button type="button" className="ibtn danger" onClick={onClearTray} title="Clear the whole tray (undo available)">
-            <TrashIcon />
-          </button>
+          <button type="button" className="ibtn danger" onClick={onClearTray} title="Clear the whole tray (undo available)"><TrashIcon /></button>
         </div>
       </div>
 
@@ -185,41 +170,27 @@ export default function ImagePreview({
                 onDragEnd={onDragEnd}
               >
                 <div
-                  className="thumb"
-                  role="button"
-                  tabIndex={0}
+                  className="thumb" role="button" tabIndex={0}
                   aria-label={`Inspect ${img.name}`}
                   onClick={() => onOpen(img.id)}
                   onKeyDown={(e) => { if (e.key === 'Enter') onOpen(img.id); }}
                 >
                   <img
-                    src={img.url}
-                    alt={img.name}
-                    loading="lazy"
-                    decoding="async"
-                    draggable={false}
+                    src={img.url} alt={img.name} loading="lazy" decoding="async" draggable={false}
                     style={{ transform: `rotate(${img.rotation}deg)` }}
                   />
                   <span className="page-chip">{String(index + 1).padStart(2, '0')}</span>
                   <span className={`fmt fmt-${hue}`}>{ext.toUpperCase()}</span>
                   {img.rotation !== 0 && <span className="rot-chip mono">{img.rotation}°</span>}
                   <label className="pick" onClick={(e) => e.stopPropagation()}>
-                    <input
-                      type="checkbox"
-                      className="cbx"
-                      checked={isSel}
-                      onChange={() => onToggleSelect(img.id)}
-                      aria-label={`Select ${img.name}`}
-                    />
+                    <input type="checkbox" className="cbx" checked={isSel} onChange={() => onToggleSelect(img.id)} aria-label={`Select ${img.name}`} />
                   </label>
                 </div>
 
                 <div className="card-info">
                   <div className="card-name" title={img.name}>{img.name}</div>
                   <div className="card-meta">
-                    <span>{img.width}×{img.height}</span>
-                    <span>·</span>
-                    <span>{formatBytes(img.size)}</span>
+                    <span>{img.width}×{img.height}</span><span>·</span><span>{formatBytes(img.size)}</span>
                   </div>
                 </div>
 

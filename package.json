@@ -1,7 +1,7 @@
 {
-  "name": "image-to-pdf",
+  "name": "docpress-studio",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,6 +10,10 @@
   },
   "dependencies": {
     "jspdf": "^2.5.2",
+    "jszip": "^3.10.1",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "4.2.67",
+    "pptxgenjs": "^3.12.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

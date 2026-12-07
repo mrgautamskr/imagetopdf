@@ -1,8 +1,5 @@
 /* ============================================================
-   ImageToPDF · PDF engine
-   Decodes any browser-readable image, normalises it on a canvas
-   (rotation, grayscale, resize, background) and prints every page
-   into one jsPDF document. 100% client-side.
+   Shared helpers + the Image → PDF engine (jsPDF, client-side)
    ============================================================ */
 
 import { jsPDF } from 'jspdf';
@@ -29,12 +26,28 @@ export const RESOLUTIONS = {
   compact: { label: 'Compact · 1400 px', max: 1400 }
 };
 
+export const RENDER_SIZES = {
+  sd: { label: 'Standard · 1280 px', px: 1280 },
+  hd: { label: 'High · 1920 px', px: 1920 },
+  uhd: { label: 'Ultra · 2560 px', px: 2560 }
+};
+
+export const IMAGE_SIZES = {
+  web: { label: 'Web · 1280 px', px: 1280 },
+  sharp: { label: 'Sharp · 1920 px', px: 1920 },
+  print: { label: 'Print · 2560 px', px: 2560 },
+  dpi150: { label: 'Original · 150 DPI' }
+};
+
 const MM_TO_PT = 72 / 25.4;
 
-/* ---------------- helpers ---------------- */
+export const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
+export const yieldFrame = () => new Promise((r) => setTimeout(r, 0));
 
-export function uid() {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
+export function abortError() {
+  const e = new Error('Job cancelled');
+  e.name = 'AbortError';
+  return e;
 }
 
 export function isSupportedFile(file) {
@@ -53,7 +66,7 @@ export function formatBytes(bytes) {
 
 export function sanitizeFileName(name) {
   const clean = String(name || '')
-    .replace(/\.pdf$/i, '')
+    .replace(/\.(pdf|pptx|zip|png|jpe?g)$/i, '')
     .replace(/[\\/:*?"<>|]+/g, '')
     .trim();
   return clean || 'document';
@@ -78,22 +91,51 @@ export function loadImage(url) {
   });
 }
 
+export function triggerDownload(url, name) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+/* "1-3,5" → zero-based indices. Empty string = every page. */
+export function parsePageRange(input, max) {
+  const s = String(input || '').trim();
+  if (!s) return Array.from({ length: max }, (_, i) => i);
+  const out = [];
+  for (const part of s.split(',')) {
+    const t = part.trim();
+    if (!t) continue;
+    const m = t.match(/^(\d+)\s*-\s*(\d+)$/);
+    if (m) {
+      let a = +m[1], b = +m[2];
+      if (a > b) [a, b] = [b, a];
+      if (a < 1 || b > max) throw new Error(`Range “${t}” is outside 1–${max}.`);
+      for (let i = a; i <= b; i++) out.push(i - 1);
+    } else if (/^\d+$/.test(t)) {
+      const n = +t;
+      if (n < 1 || n > max) throw new Error(`Page “${t}” is outside 1–${max}.`);
+      out.push(n - 1);
+    } else {
+      throw new Error(`Can't read “${t}”. Use pages like 1-3,5.`);
+    }
+  }
+  if (!out.length) throw new Error('No pages selected.');
+  return out;
+}
+
 async function decode(url) {
-  // createImageBitmap honours EXIF orientation explicitly; SVG blobs are
-  // not supported by it in some browsers, so we always keep an <img> fallback.
   if ('createImageBitmap' in window) {
     try {
       const res = await fetch(url);
       const blob = await res.blob();
       return await createImageBitmap(blob, { imageOrientation: 'from-image' });
-    } catch {
-      /* fall through to <img> */
-    }
+    } catch { /* fall through to <img> */ }
   }
   return loadImage(url);
 }
-
-/* ---------------- raster preparation ---------------- */
 
 function prepareRaster(source, { rotation, grayscale, maxDim, background }) {
   const sw = source.width || source.naturalWidth || 1000;
@@ -107,7 +149,6 @@ function prepareRaster(source, { rotation, grayscale, maxDim, background }) {
   canvas.width = swap ? h : w;
   canvas.height = swap ? w : h;
   const ctx = canvas.getContext('2d');
-
   ctx.fillStyle = background;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -121,7 +162,6 @@ function prepareRaster(source, { rotation, grayscale, maxDim, background }) {
   ctx.drawImage(source, -w / 2, -h / 2, w, h);
   ctx.restore();
 
-  // Manual grayscale fallback for engines without canvas filters (older Safari).
   if (grayscale && !filterApplied) {
     const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
     const d = data.data;
@@ -142,8 +182,6 @@ function cropCanvas(source, sx, sy, sw, sh) {
   return c;
 }
 
-/* ---------------- size estimation (labelled as an estimate in UI) ---------------- */
-
 export function estimatePdfSize(images, settings) {
   const max = RESOLUTIONS[settings.resolution]?.max ?? 2400;
   const q = settings.quality;
@@ -159,17 +197,8 @@ export function estimatePdfSize(images, settings) {
   return Math.round(total + images.length * 1400 + 1200);
 }
 
-/* ---------------- the print job ---------------- */
-
-function abortError() {
-  const e = new Error('Print job cancelled');
-  e.name = 'AbortError';
-  return e;
-}
-
 export async function generatePDF(images, settings, { onProgress, isCancelled } = {}) {
   if (!images.length) throw new Error('No images to print');
-
   const total = images.length;
   const quality = Math.min(1, Math.max(0.4, settings.quality));
   const maxDim = RESOLUTIONS[settings.resolution]?.max ?? 2400;
@@ -199,7 +228,6 @@ export async function generatePDF(images, settings, { onProgress, isCancelled } 
     if (settings.pageSize === 'fit') {
       pw = iw * 0.75 + margin * 2;
       ph = ih * 0.75 + margin * 2;
-      // Acrobat's page limit is 14400 pt — scale huge "fit" pages down safely.
       const k = Math.min(1, 14000 / Math.max(pw, ph));
       if (k < 1) { pw *= k; ph *= k; margin *= k; }
     } else {
@@ -217,12 +245,9 @@ export async function generatePDF(images, settings, { onProgress, isCancelled } 
     const cw = Math.max(10, pw - margin * 2);
     const ch = Math.max(10, ph - margin * 2);
     const imageAspect = iw / ih;
-
-    let drawSource = canvas;
-    let dw, dh, dx, dy;
+    let drawSource = canvas, dw, dh, dx, dy;
 
     if (settings.fit === 'cover') {
-      // Fill the content box: crop the source to the box aspect first.
       dw = cw; dh = ch; dx = margin; dy = margin;
       const boxAspect = cw / ch;
       let sx = 0, sy = 0, sw = iw, sh = ih;
@@ -230,7 +255,6 @@ export async function generatePDF(images, settings, { onProgress, isCancelled } 
       else { sh = iw / boxAspect; sy = (ih - sh) / 2; }
       drawSource = cropCanvas(canvas, sx, sy, sw, sh);
     } else {
-      // Contain: centre the whole image inside the content box.
       if (imageAspect > cw / ch) { dw = cw; dh = cw / imageAspect; }
       else { dh = ch; dw = ch * imageAspect; }
       dx = (pw - dw) / 2;
@@ -238,38 +262,28 @@ export async function generatePDF(images, settings, { onProgress, isCancelled } 
     }
 
     const orientation = pw > ph ? 'landscape' : 'portrait';
-    if (!doc) {
-      doc = new jsPDF({ orientation, unit: 'pt', format: [pw, ph], compress: true });
-    } else {
-      doc.addPage([pw, ph], orientation);
-    }
+    if (!doc) doc = new jsPDF({ orientation, unit: 'pt', format: [pw, ph], compress: true });
+    else doc.addPage([pw, ph], orientation);
 
     doc.setFillColor(bg);
     doc.rect(0, 0, pw, ph, 'F');
-
-    const dataUrl = drawSource.toDataURL('image/jpeg', quality);
-    doc.addImage(dataUrl, 'JPEG', dx, dy, dw, dh, undefined, 'FAST');
+    doc.addImage(drawSource.toDataURL('image/jpeg', quality), 'JPEG', dx, dy, dw, dh, undefined, 'FAST');
 
     if (settings.pageNumbers) {
-      const lightPage = luminance(bg) > 0.55;
-      const tone = lightPage ? 110 : 225;
+      const tone = luminance(bg) > 0.55 ? 110 : 225;
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9);
       doc.setTextColor(tone, tone, tone);
       doc.text(`${i + 1} / ${total}`, pw / 2, ph - Math.max(10, margin * 0.55), { align: 'center' });
     }
 
-    // Release canvas memory promptly on long jobs.
     canvas.width = canvas.height = 0;
     if (drawSource !== canvas) drawSource.width = drawSource.height = 0;
-
-    // Yield so progress UI, sounds and the cancel button stay alive.
-    await new Promise((r) => setTimeout(r, 0));
+    await yieldFrame();
   }
 
   if (isCancelled?.()) throw abortError();
   onProgress?.(total, total, 'Binding document…');
-
   const blob = doc.output('blob');
   return { blob, url: URL.createObjectURL(blob), size: blob.size, pages: total };
 }
